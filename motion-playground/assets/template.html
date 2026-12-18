@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion playground</title>
+<!-- Motion playground template, from the motion-playground skill by Anastasiia Kucherenko. -->
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FFFFFF;--surface-1:#F7F7F7;--surface-2:#EFEFEF;--surface-3:#E3E3E3;--sel:#F0F0F0;--stage:#FCFCFC;
+  --outline:#8E8E8E;--outline-var:#D8D8D8;--on:#111111;--on-var:#5E5E5E;
+  --primary:#0066FF;--on-primary:#FFFFFF;--error:#C62828;
+  --inner:inset 0 4px 8px rgba(0,0,0,.1);
+  --font:'Roboto Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --pw:440px;color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--on);font:400 13px/20px var(--font);-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+svg.i{width:18px;height:18px;fill:currentColor;flex:none}
+.sp{flex:1}
+
+/* layout: settings panel left, square preview right */
+.main{position:relative;height:100%;display:grid;grid-template-columns:calc(var(--pw) + 24px) minmax(0,1fr);background:var(--stage) radial-gradient(circle,#D8D8D8 1.1px,transparent 1.6px) center/24px 24px}
+.panel{margin:24px 0 24px 24px;overflow:auto;padding:0 24px 24px;border-radius:12px;background:var(--bg);box-shadow:0 0 0 1px var(--outline-var),0 0 24px rgba(0,0,0,.1)}
+.panel::-webkit-scrollbar{width:14px}
+.panel::-webkit-scrollbar-track{background:transparent;margin:12px 0}
+.panel::-webkit-scrollbar-thumb{background:var(--outline-var);border-radius:7px;border:4px solid transparent;background-clip:padding-box}
+.panel::-webkit-scrollbar-thumb:hover{background-color:var(--outline)}
+@supports not selector(::-webkit-scrollbar){.panel{scrollbar-width:thin;scrollbar-color:var(--outline-var) transparent}}
+.resizer{position:absolute;top:0;bottom:0;left:calc(var(--pw) + 24px);width:24px;cursor:col-resize;touch-action:none;display:grid;place-items:center;z-index:2}
+.resizer::after{content:"";width:4px;height:40px;border-radius:2px;background:var(--outline-var);opacity:0;transition:opacity .15s}
+.resizer:hover::after,.resizer:focus-visible::after,.resizer.drag::after{opacity:1}
+.stage{container-type:size;display:grid;place-items:center;padding:24px;min-width:0}
+.col{width:min(100cqw,calc(100cqh - 128px));display:flex;flex-direction:column;gap:16px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
+/* preview: Original | New, coloured like the product, not like the tool */
+.stage[data-app=light]{--app:#FFFFFF;--appink:#111111;--appmuted:#5E5E5E;--appline:#D8D8D8;--accent:#F8C3D6}
+.stage[data-app=dark]{--app:#152026;--appink:#E3EAEF;--appmuted:#8EA1B1;--appline:#2F4452;--accent:#8EA1B1}
+.square{aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--app);box-shadow:0 0 0 1px var(--outline-var),0 0 24px rgba(0,0,0,.1);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));transition:background .15s}
+.pane{display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;gap:8px;padding:16px;min-height:0}
+.pane+.pane{border-left:1px solid var(--appline)}
+.pane header{justify-self:stretch;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pane h2{margin:0;font:500 12px/16px var(--font);color:var(--appink)}
+.pane header span,.pane .cap{font:400 11px/16px var(--font);color:var(--appmuted)}
+.view{width:100%;height:100%;max-height:100%;color:var(--appink);overflow:visible}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 20px;border:1px solid transparent;border-radius:20px;background:none;font:500 13px/20px var(--font);white-space:nowrap;transition:background-color .15s,box-shadow .15s}
+.btn.filled{background-color:var(--primary);color:var(--on-primary)}
+.btn.outlined{border-color:var(--outline-var);background-color:var(--bg)}
+.btn.tonal{background-color:var(--surface-3)}
+.btn:hover{background-image:linear-gradient(rgba(0,0,0,.07),rgba(0,0,0,.07))}
+.btn.filled:hover{background-image:linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.12));box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.btn[aria-pressed=true]{background-color:var(--sel);box-shadow:var(--inner)}
+.ibtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--outline-var);background:var(--bg);display:inline-grid;place-items:center;padding:0}
+.ibtn svg{width:20px;height:20px;fill:currentColor}
+.ibtn:hover{background:var(--surface-2)}
+button:disabled{opacity:.38;cursor:default;pointer-events:none}
+.hist{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:24px 0 16px;background:var(--bg)}
+
+/* segmented toggle */
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--outline-var);border-radius:20px;overflow:hidden;background:var(--bg);max-width:100%}
+.seg button{height:38px;padding:0 12px;border:0;background:none;font:500 12px/16px var(--font);white-space:nowrap}
+.seg button+button{border-left:1px solid var(--outline-var)}
+.seg button:hover{background:var(--surface-2)}
+.seg button[aria-checked=true]{background:var(--sel);box-shadow:var(--inner)}
+.seg button:focus-visible{outline-offset:-3px}
+
+/* settings groups */
+.grp{border-top:1px solid var(--outline-var)}
+.grp>h3{margin:0}
+.grp>h3 button{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:0;border:0;background:none;font:500 14px/20px var(--font);text-align:left}
+.grp>h3 button:focus-visible{outline-offset:-2px}
+.grp>h3 svg{width:24px;height:24px;fill:var(--on-var);margin-left:auto;transition:transform .15s}
+.grp>h3 button[aria-expanded=true] svg{transform:rotate(180deg)}
+.rows{display:flex;flex-direction:column;gap:24px;padding:8px 0 24px}
+.rows[hidden]{display:none}
+.lbl{font:400 12px/16px var(--font);color:var(--on-var)}
+.changed>.lbl,.changed>label{color:var(--on);font-weight:600}
+
+/* slider */
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}
+.sl label{font:400 12px/16px var(--font);color:var(--on-var)}
+.sl output{font:400 12px/16px var(--font);white-space:nowrap}
+.sl input{grid-column:1/-1}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;margin:0;background:transparent;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(var(--primary),var(--primary)) 0/var(--p) 100% no-repeat,var(--surface-3)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:linear-gradient(var(--primary),var(--primary)) 0/var(--p) 100% no-repeat,var(--surface-3)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border-radius:50%;background:var(--primary);border:0;transition:box-shadow .15s}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--primary);border:0}
+input[type=range]:hover::-webkit-slider-thumb,input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 8px rgba(0,102,255,.14)}
+input[type=range]:focus-visible{outline:none}
+
+/* switch */
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.switch{flex:none;width:52px;height:32px;border-radius:16px;border:2px solid var(--outline);background:var(--surface-2);padding:0;position:relative;transition:background-color .15s,border-color .15s}
+.switch::after{content:"";position:absolute;top:50%;left:6px;width:16px;height:16px;border-radius:50%;background:var(--outline);transform:translateY(-50%);transition:all .15s}
+.switch[aria-checked=true]{background:var(--primary);border-color:var(--primary)}
+.switch[aria-checked=true]::after{left:22px;width:24px;height:24px;background:#fff}
+
+/* curve: draggable editor + text field */
+.cv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 16px;align-items:start}
+.cv .lbl{grid-column:1/-1}
+.ce{width:120px;height:120px;overflow:visible;touch-action:none;border-radius:8px;background:var(--surface-1);box-shadow:inset 0 0 0 1px var(--outline-var)}
+.ce .grid{stroke:var(--outline-var);stroke-dasharray:3 3}
+.ce .crv{fill:none;stroke:var(--on);stroke-width:2}
+.ce .arm{stroke:var(--on-var);stroke-width:1}
+.ce .hd{fill:var(--primary);pointer-events:none}
+.ce .hh{fill:transparent;cursor:grab}
+.ce .hh:hover+.hd,.ce .hd.on{r:7}
+.tf{position:relative}
+.tf input{width:100%;height:48px;border:1px solid var(--outline-var);border-radius:4px;padding:0 14px;background:var(--bg);font:400 13px/20px var(--font);outline:none}
+.tf label{position:absolute;left:10px;top:-8px;padding:0 4px;background:var(--bg);font:500 11px/16px var(--font);color:var(--on-var)}
+.tf input:hover{border-color:var(--outline)}
+.tf input:focus{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.tf:focus-within label{color:var(--primary)}
+.tf.err input{border-color:var(--error);box-shadow:inset 0 0 0 1px var(--error)}
+.tf.err label{color:var(--error)}
+.tf .help{margin:4px 0 0 14px;font:400 11px/16px var(--font);color:var(--error)}
+.cv .hint{font:400 11px/16px var(--font);color:var(--on-var);margin:8px 0 0}
+
+.values{border-top:1px solid var(--outline-var);padding-top:24px}
+.values h3{margin:0 0 8px;font:500 14px/20px var(--font)}
+.values pre{margin:0;padding:12px 16px;border-radius:12px;background:var(--surface-1);font:400 12px/18px var(--font);white-space:pre-wrap;word-break:break-word}
+
+.snack{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));padding:12px 16px;border-radius:4px;background:#2B2B2B;color:#F4F4F4;box-shadow:0 3px 10px rgba(0,0,0,.3);z-index:20}
+.snack.err{background:var(--error)}
+.snack[hidden]{display:none}
+
+@media(max-width:899px){
+  .main{display:flex;flex-direction:column-reverse;height:auto;min-height:100%}
+  .stage{position:sticky;top:0;z-index:4;container-type:normal;padding:12px;background:var(--stage)}
+  .col{width:100%;gap:12px}
+  .square{aspect-ratio:auto;min-height:220px}
+  .panel{margin:12px;padding:0 16px 16px;overflow:visible}
+  .resizer{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="main" id="main">
+  <aside class="panel" aria-label="Settings">
+    <div class="hist">
+      <button type="button" class="ibtn" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M280-200v-80h284q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l104 104-56 56-200-200 200-200 56 56-104 104h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H280Z"/></svg></button>
+      <button type="button" class="ibtn" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M396-200q-97 0-166.5-63T160-420q0-94 69.5-157T396-640h252L544-744l56-56 200 200-200 200-56-56 104-104H396q-63 0-109.5 40T240-420q0 60 46.5 100T396-280h284v80H396Z"/></svg></button>
+      <span class="sp"></span>
+      <button type="button" class="btn outlined" id="reset">Reset</button>
+      <button type="button" class="btn filled" id="copy">Copy values</button>
+    </div>
+    <div id="controls"></div>
+    <section class="values" aria-label="Values"><h3>Values</h3><pre id="values"></pre></section>
+  </aside>
+  <div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize settings panel" tabindex="0" aria-valuemin="320" aria-valuemax="640" aria-valuenow="440"></div>
+  <section class="stage" id="stage" data-app="light" aria-label="Preview">
+    <div class="col">
+      <div class="bar">
+        <button type="button" class="btn tonal" id="replay"><svg class="i" viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-80q-75 0-140.5-28.5t-114-77q-48.5-48.5-77-114T120-440h80q0 117 81.5 198.5T480-160q117 0 198.5-81.5T760-440q0-117-81.5-198.5T480-720h-6l62 62-56 58-160-160 160-160 56 58-62 62h6q75 0 140.5 28.5t114 77q48.5 48.5 77 114T840-440q0 75-28.5 140.5t-77 114q-48.5 48.5-114 77T480-80Z"/></svg>Replay</button>
+        <button type="button" class="btn outlined" id="auto" aria-pressed="true"><svg class="i" viewBox="0 -960 960 960" aria-hidden="true"><path d="M320-200v-560l440 280-440 280Z"/></svg>Auto-play</button>
+      </div>
+      <div class="square" id="square">
+        <div class="pane"><header><h2>Original</h2><span>what ships now</span></header><svg class="view" id="view-orig" role="img" aria-label="Original animation"></svg><div class="cap" id="cap-orig"></div></div>
+        <div class="pane"><header><h2>New</h2><span>your values</span></header><svg class="view" id="view-new" role="img" aria-label="New animation"></svg><div class="cap" id="cap-new"></div></div>
+      </div>
+      <div class="bar">
+        <div class="seg" role="radiogroup" aria-label="Speed" id="speed">
+          <button type="button" role="radio" data-speed="1" aria-checked="true">1×</button>
+          <button type="button" role="radio" data-speed="0.5" aria-checked="false">½×</button>
+          <button type="button" role="radio" data-speed="0.25" aria-checked="false">¼×</button>
+          <button type="button" role="radio" data-speed="0.1" aria-checked="false">⅒×</button>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="App appearance" id="appearance">
+          <button type="button" role="radio" data-app="light" aria-checked="true">Light app</button>
+          <button type="button" role="radio" data-app="dark" aria-checked="false">Dark app</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="snack" id="snack" role="status" aria-live="polite" hidden></div>
+<script>
+{
+/* =====================================================================
+   1. THE ANIMATION: replace this section for each new playground.
+   Everything below section 1 is generic and normally stays as it is.
+   ===================================================================== */
+
+const SUBJECT = "Like button";          // shown in the copied values
+const KIND = "trigger";                 // "trigger": plays once per Replay / Auto-play. "loop": plays forever.
+const AUTO_EVERY = 1600;                // ms between auto-plays for a trigger animation
+
+// What ships today. Original plays this and never changes.
+const ORIGINAL = { dur: 0, ease: [0, 0, 1, 1], peak: 1, ringOn: false, ringDelay: 0, ringSize: 1, fillDelay: 0 };
+// Where New starts. Usually a copy of ORIGINAL with the animation turned on.
+const START = { dur: 320, ease: [0.34, 1.56, 0.64, 1], peak: 1.25, ringOn: true, ringDelay: 40, ringSize: 1.8, fillDelay: 60 };
+
+// Controls, grouped. Types: range, curve, seg, toggle. "needs" greys a control out while a toggle is off.
+const CONTROLS = [
+  { g: "Timing", open: true, items: [
+    { k: "dur", type: "range", label: "Duration", min: 0, max: 1000, step: 10, unit: "ms" },
+    { k: "ease", type: "curve", label: "Curve" },
+  ]},
+  { g: "Pop", open: true, items: [
+    { k: "peak", type: "range", label: "Peak size", min: 1, max: 1.6, step: 0.01, unit: "×" },
+    { k: "fillDelay", type: "range", label: "Fill delay", min: 0, max: 300, step: 10, unit: "ms" },
+  ]},
+  { g: "Ring", items: [
+    { k: "ringOn", type: "toggle", label: "Ring bursts out" },
+    { k: "ringDelay", type: "range", label: "Ring delay", min: 0, max: 300, step: 10, unit: "ms", needs: "ringOn" },
+    { k: "ringSize", type: "range", label: "Ring size", min: 1, max: 3, step: 0.05, unit: "×", needs: "ringOn" },
+  ]},
+];
+
+// Build the drawing once per pane. Return the nodes that draw() moves.
+function build(svg) {
+  svg.setAttribute("viewBox", "-60 -60 120 120");
+  svg.innerHTML = `<circle class="ring" r="22" fill="none" stroke="var(--accent)" stroke-width="2" opacity="0"/>
+    <g class="pop"><path class="fill" d="M0 18C-24 2-26-14-14-19-7-22-2-17 0-13 2-17 7-22 14-19 26-14 24 2 0 18Z" fill="var(--accent)" opacity="0"/>
+    <path d="M0 18C-24 2-26-14-14-19-7-22-2-17 0-13 2-17 7-22 14-19 26-14 24 2 0 18Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></g>`;
+  return { pop: svg.querySelector(".pop"), fill: svg.querySelector(".fill"), ring: svg.querySelector(".ring") };
+}
+
+// Draw one moment. t = ms since this play started (trigger) or since the loop started (loop).
+function draw(n, P, t) {
+  const u = P.dur ? clamp(t / P.dur) : 1, e = bez(P.ease)(u);
+  const s = t < 0 ? 1 : 1 + (P.peak - 1) * Math.sin(Math.PI * Math.min(1, e));   // up to the peak and back
+  n.pop.setAttribute("transform", `scale(${s.toFixed(4)})`);
+  n.fill.setAttribute("opacity", t >= P.fillDelay ? 1 : 0);
+  const r = P.dur ? clamp((t - P.ringDelay) / P.dur) : 0;
+  n.ring.setAttribute("opacity", P.ringOn && r > 0 && r < 1 ? (1 - r).toFixed(3) : 0);
+  n.ring.setAttribute("transform", `scale(${(1 + (P.ringSize - 1) * bez([0.2, 0, 0, 1])(r)).toFixed(4)})`);
+}
+// Length of one play, so Auto-play and the caption know when it ends.
+const length = P => Math.max(P.dur, P.fillDelay, P.ringOn ? P.ringDelay + P.dur : 0);
+// Optional caption under each pane.
+const caption = (P, t) => t >= length(P) ? "done" : "playing";
+
+/* =====================================================================
+   2. ENGINE: generic. Curves, state, history, panel, preview, copy.
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function bez([x1, y1, x2, y2]) {   // CSS cubic-bezier: time 0..1 in, progress out (can overshoot)
+  return t => { if (t <= 0) return 0; if (t >= 1) return 1; let lo = 0, hi = 1, u = t;
+    for (let i = 0; i < 30; i++) { u = (lo + hi) / 2; const x = 3 * (1 - u) ** 2 * u * x1 + 3 * (1 - u) * u * u * x2 + u ** 3; if (x < t) lo = u; else hi = u; }
+    return 3 * (1 - u) ** 2 * u * y1 + 3 * (1 - u) * u * u * y2 + u ** 3; };
+}
+const ITEMS = CONTROLS.flatMap(g => g.items), item = k => ITEMS.find(i => i.k === k);
+const decimals = st => st >= 1 ? 0 : (String(st).split(".")[1] || "").length;
+const fmtV = (it, v) => it.type === "curve" ? `cubic-bezier(${v.map(x => +x.toFixed(3)).join(", ")})`
+  : it.type === "toggle" ? (v ? "on" : "off") : it.type === "seg" ? String(v)
+  : (+v).toFixed(decimals(it.step)) + (it.unit ? (/^[a-z]/i.test(it.unit) ? " " : "") + it.unit : "");
+const pct = inp => ((inp.value - inp.min) / (inp.max - inp.min) * 100) + "%";
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+let S = structuredClone(START), speed = 1, auto = true, clock = 0, last = performance.now();
+const open = new Set(CONTROLS.filter(g => g.open).map(g => g.g));
+
+// history
+let hist = [], hi = -1;
+function commit() { if (hi >= 0 && same(hist[hi], S)) return; hist = hist.slice(0, hi + 1); hist.push(structuredClone(S)); if (hist.length > 200) hist.shift(); hi = hist.length - 1; marks(); }
+const undo = () => { if (hi > 0) { S = structuredClone(hist[--hi]); render(); } };
+const redo = () => { if (hi < hist.length - 1) { S = structuredClone(hist[++hi]); render(); } };
+
+// values text: one line per control, grouped. This is what the person pastes back.
+function valuesText() {
+  return [`subject ${SUBJECT}`, ...CONTROLS.map(g => `${g.g.toLowerCase()}: ` + g.items.map(it => `${it.label.toLowerCase()} ${fmtV(it, S[it.k])}`).join(", "))].join("\n");
+}
+
+// panel
+const CHEV = '<svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z"/></svg>';
+const panel = $("controls");
+function keepFocus(fn) { const fk = document.activeElement?.dataset?.fk; fn(); if (fk) document.querySelector(`[data-fk="${fk}"]`)?.focus(); }
+function row(it) {
+  const id = "c-" + it.k, v = S[it.k], dis = it.needs && !S[it.needs] ? " disabled" : "";
+  if (it.type === "range") return `<div class="sl" data-key="${it.k}"><label for="${id}">${esc(it.label)}</label><output for="${id}">${fmtV(it, v)}</output><input type="range" id="${id}" data-fk="${id}" data-range="${it.k}" min="${it.min}" max="${it.max}" step="${it.step}" value="${v}"${dis}></div>`;
+  if (it.type === "toggle") return `<div class="sw" data-key="${it.k}"><span class="lbl" id="l-${it.k}">${esc(it.label)}</span><button type="button" class="switch" role="switch" data-fk="${id}" data-toggle="${it.k}" aria-labelledby="l-${it.k}" aria-checked="${!!v}"></button></div>`;
+  if (it.type === "seg") return `<div data-key="${it.k}" style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"><span class="lbl" id="l-${it.k}">${esc(it.label)}</span><div class="seg" role="radiogroup" aria-labelledby="l-${it.k}">${it.options.map(([ov, ot]) => `<button type="button" role="radio" data-fk="${id}-${ov}" data-seg="${it.k}" data-v="${ov}" aria-checked="${String(v) === String(ov)}">${esc(ot)}</button>`).join("")}</div></div>`;
+  return `<div class="cv" data-key="${it.k}"><span class="lbl">${esc(it.label)}</span><svg class="ce" data-curve="${it.k}" viewBox="-10 -40 120 180" role="group" aria-label="${esc(it.label)} editor. Drag the blue handles; hold Shift to keep them straight."></svg>
+    <div><div class="tf"><label for="${id}">cubic-bezier</label><input type="text" id="${id}" data-fk="${id}" data-bez="${it.k}" inputmode="decimal" spellcheck="false" autocomplete="off" value="${v.map(x => +x.toFixed(3)).join(", ")}"><p class="help" hidden>Use four numbers; the first and third between 0 and 1.</p></div><p class="hint">Drag the handles. Shift keeps them straight.</p></div></div>`;
+}
+function render() { keepFocus(() => {
+  panel.innerHTML = CONTROLS.map((g, gi) => `<div class="grp"><h3><button type="button" data-grp="${esc(g.g)}" data-fk="g-${gi}" aria-expanded="${open.has(g.g)}" aria-controls="rows-${gi}">${esc(g.g)}${CHEV}</button></h3><div class="rows" id="rows-${gi}"${open.has(g.g) ? "" : " hidden"}>${g.items.map(row).join("")}</div></div>`).join("");
+  panel.querySelectorAll("input[type=range]").forEach(i => i.style.setProperty("--p", pct(i)));
+  panel.querySelectorAll("[data-curve]").forEach(drawCurve);
+}); marks(); }
+function marks() {
+  panel.querySelectorAll("[data-key]").forEach(r => r.classList.toggle("changed", !same(S[r.dataset.key], START[r.dataset.key])));
+  $("values").textContent = valuesText();
+  $("undo").disabled = hi <= 0; $("redo").disabled = hi >= hist.length - 1;
+}
+
+// curve editor: x 0..100 is time, y 100..0 is progress; overshoot allowed
+const CX = x => x * 100, CY = y => 100 - y * 100;
+function drawCurve(svg) {
+  const v = S[svg.dataset.curve], f = bez(v);
+  const pts = Array.from({ length: 41 }, (_, i) => `${CX(i / 40)},${CY(f(i / 40)).toFixed(2)}`).join(" ");
+  svg.innerHTML = `<line class="grid" x1="0" y1="0" x2="100" y2="0"/><line class="grid" x1="0" y1="100" x2="100" y2="100"/>
+    <line class="arm" x1="0" y1="100" x2="${CX(v[0])}" y2="${CY(v[1])}"/><line class="arm" x1="100" y1="0" x2="${CX(v[2])}" y2="${CY(v[3])}"/>
+    <polyline class="crv" points="${pts}"/>
+    ${[0, 1].map(i => `<circle class="hh" data-h="${i}" cx="${CX(v[i * 2])}" cy="${CY(v[i * 2 + 1])}" r="14"/><circle class="hd" data-hd="${i}" cx="${CX(v[i * 2])}" cy="${CY(v[i * 2 + 1])}" r="5"/>`).join("")}`;
+}
+let drag = null;
+panel.addEventListener("pointerdown", e => { const h = e.target.closest(".hh"); if (!h) return; e.preventDefault();
+  const svg = h.closest("svg"); drag = { svg, k: svg.dataset.curve, i: +h.dataset.h }; svg.setPointerCapture(e.pointerId); });
+panel.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(drag.svg.getScreenCTM().inverse());
+  let x = p.x, y = p.y; const ax = drag.i ? 100 : 0, ay = drag.i ? 0 : 100;
+  if (e.shiftKey) { const dx = x - ax, dy = y - ay, a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, l = dx * Math.cos(a) + dy * Math.sin(a); x = ax + Math.cos(a) * l; y = ay + Math.sin(a) * l; }
+  const v = S[drag.k].slice(); v[drag.i * 2] = +clamp(x / 100).toFixed(2); v[drag.i * 2 + 1] = +clamp((100 - y) / 100, -0.6, 1.6).toFixed(2);
+  S[drag.k] = v; drawCurve(drag.svg); drag.svg.querySelector(`[data-hd="${drag.i}"]`).classList.add("on");
+  const f = $("c-" + drag.k); f.value = v.join(", "); f.closest(".tf").classList.remove("err"); marks();
+});
+const endDrag = () => { if (!drag) return; drag = null; commit(); };
+panel.addEventListener("pointerup", endDrag); panel.addEventListener("pointercancel", endDrag);
+
+let typeT;
+panel.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.range) { const k = t.dataset.range; S[k] = +t.value; t.style.setProperty("--p", pct(t)); t.parentNode.querySelector("output").textContent = fmtV(item(k), S[k]); marks(); }
+  if (t.dataset.bez) { const k = t.dataset.bez, v = t.value.split(/[ ,]+/).filter(Boolean).map(Number), box = t.closest(".tf");
+    const ok = v.length === 4 && v.every(Number.isFinite) && v[0] >= 0 && v[0] <= 1 && v[2] >= 0 && v[2] <= 1;
+    box.classList.toggle("err", !ok); box.querySelector(".help").hidden = ok; t.setAttribute("aria-invalid", String(!ok));
+    if (ok) { S[k] = v; drawCurve(panel.querySelector(`[data-curve="${k}"]`)); marks(); clearTimeout(typeT); typeT = setTimeout(commit, 500); } }
+});
+panel.addEventListener("change", e => { if (e.target.dataset.range) commit(); });
+panel.addEventListener("click", e => {
+  const g = e.target.closest("[data-grp]");
+  if (g) { const n = g.dataset.grp, o = g.getAttribute("aria-expanded") !== "true"; o ? open.add(n) : open.delete(n); g.setAttribute("aria-expanded", String(o)); $(g.getAttribute("aria-controls")).hidden = !o; return; }
+  const tg = e.target.closest("[data-toggle]"), sg = e.target.closest("[data-seg]");
+  if (tg) { S[tg.dataset.toggle] = !S[tg.dataset.toggle]; render(); commit(); }
+  if (sg) { const it = item(sg.dataset.seg); S[it.k] = typeof START[it.k] === "number" ? +sg.dataset.v : sg.dataset.v; render(); commit(); }
+});
+document.addEventListener("keydown", e => {
+  const g = e.target.closest?.("[role=radiogroup]");
+  if (g) { const items = [...g.querySelectorAll("[role=radio]")], i = items.indexOf(e.target);
+    const d = ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(e.key) ? -1 : 0;
+    if (d && i >= 0) { e.preventDefault(); const n = items[(i + d + items.length) % items.length]; n.focus(); n.click(); } return; }
+  if (!(e.ctrlKey || e.metaKey) || e.target.matches("input[type=text]")) return;
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
+});
+
+// preview
+const nodes = { orig: build($("view-orig")), new: build($("view-new")) };
+function frame(now) {
+  const dt = Math.min(64, now - last); last = now; clock += dt * speed;
+  let t = clock;
+  if (KIND === "trigger" && auto) { const cyc = Math.max(length(S), length(ORIGINAL)) + AUTO_EVERY; t = clock % cyc; }
+  draw(nodes.orig, ORIGINAL, t); draw(nodes.new, S, t);
+  $("cap-orig").textContent = caption(ORIGINAL, t); $("cap-new").textContent = caption(S, t);
+  requestAnimationFrame(frame);
+}
+$("replay").addEventListener("click", () => { clock = 0; });
+$("auto").addEventListener("click", e => { auto = !auto; e.currentTarget.setAttribute("aria-pressed", String(auto)); clock = 0; });
+if (KIND === "loop") $("auto").hidden = true;
+const radio = (sel, fn) => document.querySelectorAll(sel).forEach(b => b.addEventListener("click", () => { document.querySelectorAll(sel).forEach(x => x.setAttribute("aria-checked", String(x === b))); fn(b); }));
+radio("[data-speed]", b => { speed = +b.dataset.speed; });
+radio("[data-app]", b => { $("stage").dataset.app = b.dataset.app; });
+
+// reset, copy, snackbar
+$("reset").addEventListener("click", () => { S = structuredClone(START); render(); commit(); });
+$("undo").addEventListener("click", undo); $("redo").addEventListener("click", redo);
+let snT;
+function snack(msg, err) { const s = $("snack"); s.textContent = msg; s.classList.toggle("err", !!err); s.hidden = false; clearTimeout(snT); snT = setTimeout(() => s.hidden = true, 5000); }
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(valuesText()); snack("Copied. Paste the values to Claude to apply them."); }
+  catch { snack("The browser blocked copying. Select the text under Values and copy it.", true); }
+});
+
+// resizable panel, remembered
+const KEY = "motion-playground-v1";
+const store = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+const main = $("main"), rz = $("resizer");
+const setW = w => { w = Math.round(clamp(w, 320, 640)); main.style.setProperty("--pw", w + "px"); rz.setAttribute("aria-valuenow", w); store.pw = w; try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+if (store.pw) setW(store.pw);
+rz.addEventListener("pointerdown", e => { const x0 = e.clientX, w0 = +rz.getAttribute("aria-valuenow"); rz.setPointerCapture(e.pointerId); rz.classList.add("drag");
+  const mv = ev => setW(w0 + ev.clientX - x0), up = () => { rz.classList.remove("drag"); rz.removeEventListener("pointermove", mv); rz.removeEventListener("pointerup", up); };
+  rz.addEventListener("pointermove", mv); rz.addEventListener("pointerup", up); });
+rz.addEventListener("keydown", e => { const w = +rz.getAttribute("aria-valuenow"), st = e.shiftKey ? 80 : 16;
+  if (e.key === "ArrowLeft") { e.preventDefault(); setW(w - st); } else if (e.key === "ArrowRight") { e.preventDefault(); setW(w + st); } });
+
+render(); commit();
+requestAnimationFrame(t => { last = t; frame(t); });
+}
+</script>
+</body>
+</html>

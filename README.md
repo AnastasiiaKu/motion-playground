@@ -1,1 +1,50 @@
-# motion-playground
+# Motion playground
+
+A skill for Claude that builds interactive animation-tuning playgrounds.
+
+Describe an animation (a breathing loop, a button pop, a tab bar selection, a loader, a character that moves) and Claude builds a single-page playground for it:
+
+- **Original and New side by side:** Original is what ships today; New is the version you're tuning.
+- **Live controls:** sliders, switches and draggable easing curves (hold Shift to keep a handle straight).
+- **Undo, Redo and Reset**, with speeds down to ⅒× and a light or dark app preview.
+- **Copy values:** paste the text back to Claude and it applies the exact values to your real code: CSS, React, Android or iOS.
+
+![The playground: settings on the left, Original and New side by side on the right](docs/preview.png)
+
+The heart in the picture is the demo built into the template. With the skill, Claude replaces it with your own artwork and motion.
+
+## Install
+
+Download [`motion-playground.skill`](https://github.com/AnastasiiaKu/motion-playground/releases/latest) from the latest release, or this repository's `motion-playground` folder. Then:
+
+- **Claude apps (claude.ai, desktop):** add the `.skill` file where you manage your skills, under Settings. Skills must be available on your plan, and in a Team or Enterprise organisation, allowed by your admin.
+- **Claude Code:** copy the `motion-playground` folder into `~/.claude/skills/` to use it in every project, or into a project's `.claude/skills/` to share it with that project's team.
+
+The menus change over time; if a step doesn't match what you see, check the current help pages for skills.
+
+## Use
+
+Just ask. For example:
+
+- "The like button on our product page just swaps to a filled heart. Can I play with a pop animation for it?"
+- "Our loading spinner feels mechanical. Make me something to tune it."
+- "Here's my mascot as an SVG. I'd like it to breathe gently while it's idle."
+
+When you're happy with New, press **Copy values**, paste the text back to Claude, and ask it to apply the values.
+
+## What's inside
+
+| File | What it does |
+|---|---|
+| `motion-playground/SKILL.md` | The steps Claude follows: understand, model, build, check, apply |
+| `motion-playground/assets/template.html` | The working playground Claude starts from |
+| `motion-playground/references/motion-models.md` | Which controls suit which kind of motion, and how values map to code |
+| `motion-playground/references/design.md` | The visual rules the playground follows |
+
+## Licence and credit
+
+Made by Anastasiia Kucherenko. Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): you can use, share and adapt it, including commercially, as long as you credit Anastasiia Kucherenko, link to the licence and say what you changed. See [`LICENSE`](LICENSE).
+
+Each page the skill builds carries a one-line credit comment in its `<head>`; please keep it.
+
+If you use it, I'd love to hear about it: open an [issue](https://github.com/AnastasiiaKu/motion-playground/issues) or star the repository.
