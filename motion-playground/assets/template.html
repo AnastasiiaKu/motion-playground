@@ -21,6 +21,8 @@ body{margin:0;background:var(--bg);color:var(--on);font:400 13px/20px var(--font
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+/* Tool styles. @scope stops them at the drawing: anything build() puts inside a preview is untouched, whatever its class names. */
+@scope (body) to (.view > *, .actual > svg > *){
 svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 [hidden]{display:none!important}
 .sp{flex:1}
@@ -49,6 +51,7 @@ svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 .pane+.pane{border-left:1px solid var(--appline)}
 .pane header{justify-self:stretch;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .pane h2{margin:0;font:500 12px/16px var(--font);color:var(--appink)}
+.pane header span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pane header span,.pane .cap{font:400 11px/16px var(--font);color:var(--appmuted)}
 .view{width:100%;height:100%;max-height:100%;color:var(--c-ink,var(--appink));overflow:visible}
 .actual{justify-self:stretch;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:12px;border-top:1px solid var(--appline)}
@@ -137,16 +140,19 @@ input[type=range]:focus-visible{outline:none}
 .snack{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(560px,calc(100vw - 32px));padding:12px 16px;border-radius:4px;background:#2B2B2B;color:#F4F4F4;box-shadow:0 3px 10px rgba(0,0,0,.3);z-index:20}
 .snack.err{background:var(--error)}
 .snack[hidden]{display:none}
+@media(min-width:900px){.snack{left:calc(24px + var(--pw) / 2);max-width:calc(var(--pw) - 32px)}}
 
 @media(max-width:899px){
   .main{display:flex;flex-direction:column-reverse;height:auto;min-height:100%}
   .stage{position:sticky;top:0;z-index:4;container-type:normal;padding:12px;background:var(--stage)}
   .col{width:100%;gap:12px}
   .square{aspect-ratio:auto;min-height:220px}
+  .square:has(.actual:not([hidden])){min-height:320px}
   .panel{margin:12px;padding:0 16px 16px;overflow:visible}
   .resizer{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+}
 </style>
 </head>
 <body>
@@ -199,6 +205,9 @@ input[type=range]:focus-visible{outline:none}
 const SUBJECT = "Like button";          // shown in the copied values
 const KIND = "trigger";                 // "trigger": plays once per Replay / Auto-play. "loop": plays forever (Replay restarts it).
 const AUTO_EVERY = 1600;                // trigger only: pause in ms between auto-plays. A loop can delete this.
+// Optional, for press animations: how long the finger stays down in Replay and Auto-play, in ms.
+// With HOLD set, people can press and hold a preview: draw() gets the real hold time, and the panes say "finger down" meanwhile.
+// const HOLD = 120;
 const ACTUAL_SIZE = [40, 40];           // [width, height] in px to also show the subject at its real size, or null
 
 // The subject's colours in the product, per theme. Each becomes a CSS variable: accent -> var(--c-accent).
@@ -235,15 +244,18 @@ const CONTROLS = [
 
 // Build the drawing once per pane. Return the nodes that draw() moves.
 function build(svg) {
-  svg.setAttribute("viewBox", "-60 -60 120 120");
-  svg.innerHTML = `<circle class="ring" r="22" fill="none" stroke="var(--c-accent)" stroke-width="2" opacity="0"/>
-    <g class="pop"><path class="fill" d="M0 18C-24 2-26-14-14-19-7-22-2-17 0-13 2-17 7-22 14-19 26-14 24 2 0 18Z" fill="var(--c-accent)" opacity="0"/>
-    <path d="M0 18C-24 2-26-14-14-19-7-22-2-17 0-13 2-17 7-22 14-19 26-14 24 2 0 18Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></g>`;
+  // Draw in real px: the viewBox is the ACTUAL_SIZE box, so the actual-size row is 1:1 and the big view just scales it.
+  // build() runs once per preview (up to 4 times), so any id (filter, clipPath, gradient) needs a suffix from idx().
+  svg.setAttribute("viewBox", "-20 -20 40 40");
+  svg.innerHTML = `<circle class="ring" r="11" fill="none" stroke="var(--c-accent)" stroke-width="1.5" opacity="0"/>
+    <g class="pop"><path class="fill" d="M0 9C-12 1-13-7-7-9.5-3.5-11-1-8.5 0-6.5 1-8.5 3.5-11 7-9.5 13-7 12 1 0 9Z" fill="var(--c-accent)" opacity="0"/>
+    <path d="M0 9C-12 1-13-7-7-9.5-3.5-11-1-8.5 0-6.5 1-8.5 3.5-11 7-9.5 13-7 12 1 0 9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></g>`;
   return { pop: svg.querySelector(".pop"), fill: svg.querySelector(".fill"), ring: svg.querySelector(".ring") };
 }
 
 // Draw one moment. t = ms since this play started (trigger) or since the loop started (loop).
-function draw(n, P, t) {
+// With HOLD set, hold = ms the finger stays down from t = 0 (Infinity while someone is still holding).
+function draw(n, P, t, hold) {
   const u = P.dur ? clamp(t / P.dur) : 1, e = bez(P.ease)(u);
   const s = t < 0 ? 1 : 1 + (P.peak - 1) * Math.sin(Math.PI * Math.min(1, e));   // up to the peak and back
   n.pop.setAttribute("transform", `scale(${s.toFixed(4)})`);
@@ -253,8 +265,10 @@ function draw(n, P, t) {
   n.ring.setAttribute("transform", `scale(${(1 + (P.ringSize - 1) * bez([0.2, 0, 0, 1])(r)).toFixed(4)})`);
 }
 // Trigger only: length of one play in ms, so Auto-play knows when it ends. A loop can delete this.
+// It runs every frame: cache anything slow, such as a spring's settle time (see motion-models.md).
 const length = P => Math.max(P.dur, P.fillDelay + (P.fillMode === "fade" ? 120 : 0), P.ringOn ? P.ringDelay + P.dur : 0);
 // Optional: onTap() runs when someone taps a preview (after it restarts the clock), e.g. to switch a toggle's state. Delete if not needed.
+// Optional: idx() gives a unique suffix per build() call, for ids: `<filter id="sh${idx()}">`.
 // Optional: caption under each pane (for a loop, e.g. the current phase). Delete to show none.
 const caption = (P, t) => t >= length(P) ? "done" : "playing";
 
@@ -372,10 +386,13 @@ document.addEventListener("keydown", e => {
 });
 
 // preview
-const nodes = { orig: build($("view-orig")), new: build($("view-new")) };
+let idn = 0; const idx = () => "-" + idn;
+const nodes = { orig: build($("view-orig")), new: (idn++, build($("view-new"))) };
 if (ACTUAL_SIZE) for (const k of ["orig", "new"]) { const a = $("act-" + k); a.setAttribute("width", ACTUAL_SIZE[0]); a.setAttribute("height", ACTUAL_SIZE[1]);
-  a.parentNode.hidden = false; nodes[k + "A"] = build(a); }
+  a.parentNode.hidden = false; idn++; nodes[k + "A"] = build(a); }
 const lengthOf = typeof length === "function" ? length : () => 0, captionOf = typeof caption === "function" ? caption : () => "";
+const HOLD_MS = typeof HOLD === "number" ? HOLD : null;
+let held = false, holdFor = HOLD_MS ?? 0, manual = false;   // manual: a play someone started by pressing a preview
 const every = typeof AUTO_EVERY === "number" ? AUTO_EVERY : 1600;
 function paint(mode) { const st = $("stage"), c = COLORS[mode] || COLORS.light;
   for (const [n, v] of Object.entries(c)) st.style.setProperty("--c-" + n, v);
@@ -383,16 +400,25 @@ function paint(mode) { const st = $("stage"), c = COLORS[mode] || COLORS.light;
 paint("light");
 function frame(now) {
   const dt = Math.min(64, now - last); last = now; if (!paused) clock += dt * speed;
+  const hold = held ? Infinity : holdFor, ends = Math.max(lengthOf(S, hold), lengthOf(ORIGINAL, hold)) + every;
+  if (manual && !held && clock > ends) { manual = false; holdFor = HOLD_MS ?? 0; if (auto) clock = 0; }
   let t = clock;
-  if (KIND === "trigger" && auto) { const cyc = Math.max(lengthOf(S), lengthOf(ORIGINAL)) + every; t = clock % cyc; }
-  draw(nodes.orig, ORIGINAL, t); draw(nodes.new, S, t);
-  if (nodes.origA) { draw(nodes.origA, ORIGINAL, t); draw(nodes.newA, S, t); }
-  $("cap-orig").textContent = captionOf(ORIGINAL, t); $("cap-new").textContent = captionOf(S, t);
+  if (KIND === "trigger" && auto && !manual) t = clock % ends;
+  draw(nodes.orig, ORIGINAL, t, hold); draw(nodes.new, S, t, hold);
+  if (nodes.origA) { draw(nodes.origA, ORIGINAL, t, hold); draw(nodes.newA, S, t, hold); }
+  const down = HOLD_MS !== null && t >= 0 && t < hold ? "finger down" : "";
+  $("cap-orig").textContent = down || captionOf(ORIGINAL, t, hold); $("cap-new").textContent = down || captionOf(S, t, hold);
   requestAnimationFrame(frame);
 }
-$("replay").addEventListener("click", () => { clock = 0; });
-// tapping either preview replays too, so people can "press" the subject themselves
-document.querySelectorAll(".view, .actual svg").forEach(v => { v.style.cursor = "pointer"; v.addEventListener("click", () => { clock = 0; if (typeof onTap === "function") onTap(); }); });
+$("replay").addEventListener("click", () => { clock = 0; manual = false; holdFor = HOLD_MS ?? 0; });
+// tapping either preview replays too, so people can "press" the subject themselves.
+// With HOLD, the play starts on finger down and the release happens when they let go, so they can feel the press.
+document.querySelectorAll(".view, .actual svg").forEach(v => { v.style.cursor = "pointer"; v.style.touchAction = "none";
+  if (HOLD_MS !== null) {
+    v.addEventListener("pointerdown", e => { v.setPointerCapture(e.pointerId); held = manual = true; clock = 0; });
+    const up = () => { if (held) { held = false; holdFor = clock; if (typeof onTap === "function") onTap(); } };
+    v.addEventListener("pointerup", up); v.addEventListener("pointercancel", up);
+  } else v.addEventListener("click", () => { clock = 0; manual = false; if (typeof onTap === "function") onTap(); }); });
 $("auto").addEventListener("click", e => { auto = !auto; e.currentTarget.setAttribute("aria-pressed", String(auto)); clock = 0; });
 if (KIND === "loop") $("auto").hidden = true;
 const radio = (sel, fn) => document.querySelectorAll(sel).forEach(b => b.addEventListener("click", () => { document.querySelectorAll(sel).forEach(x => x.setAttribute("aria-checked", String(x === b))); fn(b); }));
@@ -421,9 +447,11 @@ rz.addEventListener("pointerdown", e => { const x0 = e.clientX, w0 = +rz.getAttr
 rz.addEventListener("keydown", e => { const w = +rz.getAttribute("aria-valuenow"), st = e.shiftKey ? 80 : 16;
   if (e.key === "ArrowLeft") { e.preventDefault(); setW(w - st); } else if (e.key === "ArrowRight") { e.preventDefault(); setW(w + st); } });
 
-// hook for automated checks: read values, freeze and set the clock
+// hook for automated checks: read or set values, freeze the clock, set the hold time
 let paused = false;
-window.playground = { values: () => structuredClone(S), setTime: ms => { clock = ms; }, pause: on => { paused = !!on; } };
+window.playground = { values: () => structuredClone(S), text: () => valuesText(),
+  set: (k, v) => { S[k] = structuredClone(v); render(); commit(); },
+  setTime: ms => { clock = ms; }, setHold: ms => { holdFor = ms; }, pause: on => { paused = !!on; } };
 
 render(); commit();
 requestAnimationFrame(t => { last = t; frame(t); });

@@ -4,7 +4,7 @@ description: "Builds an interactive motion-tuning playground, a single HTML page
 license: CC BY 4.0 (see LICENSE.txt)
 metadata:
   author: "Anastasiia Kucherenko"
-  version: "0.3"
+  version: "0.4"
 ---
 
 # Motion playground
@@ -51,14 +51,22 @@ Copy `assets/template.html` and edit only **section 1** at the top of its script
 - `SUBJECT` and `KIND`:
   - `"trigger"` plays once per Replay, and Auto-play repeats it every `AUTO_EVERY` ms.
   - `"loop"` runs forever. Replay restarts both panes together, and Auto-play hides itself. A loop can delete `AUTO_EVERY` and `length`.
+- `HOLD` (optional, for press animations such as buttons, keys and cards): the finger-down time in ms for Replay and Auto-play. With it set, people can press and hold a preview to feel the press, and release when they like. `draw`, `length` and `caption` get the hold time as an extra argument (`Infinity` while someone is still holding), and the panes say "finger down" meanwhile.
 - `ACTUAL_SIZE`: `[width, height]` in px adds a row under each pane showing the subject at its real size, drawn by the same `build` and `draw`. Use it for anything small (icons, spinners, controls), because motion that reads well enlarged can be too busy or too subtle at real size. Draw the subject in real pixels (its `viewBox` the same size as `ACTUAL_SIZE`), so the row is exactly 1:1. Set it to `null` for large subjects.
 - `COLORS`: the subject's colours in the product, for light and dark. Each name becomes a CSS variable (`accent` becomes `var(--c-accent)`), `ink` is also `currentColor`, and `bg` sets the preview's background to the surface the subject sits on. Add as many as the subject needs (track, badge, shadow). Take them from the product's code. If the product has no dark theme, or you can't find it, repeat the light colours and say so when you share the page.
 - `ORIGINAL`, `START` and `CONTROLS`:
   - Control types are `range`, `curve`, `seg` (a choice; the demo's "Fill appears" shows the shape) and `toggle`.
+  - Labels are copied as "group: label value", so don't repeat the group name in a label ("Release: Mode spring", not "Release: Release with spring").
   - `needs` greys a control out while it has no effect. It's either a toggle's key (`"ringOn"`) or a test on the values (`P => P.longest > P.shortest`). Grey out rather than hide, so the panel doesn't jump. Greyed-out controls are left out of the copied values, because they don't apply.
 - `build(svg)`: draws the subject once per pane and returns the parts that move. Split artwork into the layers that move separately (body, face, ears; pill, icon, badge), each in its own `<g>`, with `transform-box: fill-box` where it rotates or scales around its own centre.
 - `draw(nodes, P, t)`: sets transforms and opacities for time `t` in ms. Use `bez(P.curve)(progress)` for curves. Original and New both run through the same `draw`, so a difference on screen is always a difference in values.
-- `length(P)` (triggers only), and the optional `caption(P, t)` (for example the current phase of a loop) and `onTap()`. Tapping a preview always replays it.
+- `length(P)` (triggers only), and the optional `caption(P, t)` (for example the current phase of a loop) and `onTap()`. Tapping a preview always replays it. `length` and `caption` run every frame, so cache anything slow, such as a spring's settle time.
+
+Drawing tips:
+- **Class names are free:** the page's own styles stop at the drawing, so a part can be called `btn` or `label` without picking up the tool's look.
+- **Ids must be unique:** `build` runs once per preview, up to four times, so give every `id` (filters, clip paths, gradients) the suffix from `idx()`: `<filter id="shadow${idx()}">`.
+- **CSS shadows in SVG:** `box-shadow: X Y B color` is `<feDropShadow dx="X" dy="Y" stdDeviation="B / 2" flood-color="color">`. Give the filter room (`x="-50%" y="-50%" width="200%" height="200%"`) and `filterUnits="userSpaceOnUse"` if the shape scales.
+- **Text in a pill or button:** draw the label with `<text text-anchor="middle" dominant-baseline="central">` in the product's font, measure it once with `getComputedTextLength()` after `build`, and size the pill from that plus the CSS padding.
 
 Section 2, the engine, gives you Undo and Redo, Reset, Copy values, the curve editor (drag, with Shift to keep handles straight), the speed control (1×, ½×, ¼×, ⅒×), the light and dark preview, a resizable panel and the phone layout.
 
@@ -80,7 +88,8 @@ Open the page in a real browser (Playwright if available) before handing it over
 Tips for automated checks:
 - **Collapsed groups:** some start collapsed, so open a group before clicking its controls.
 - **Theme switch:** the preview background fades for 150 ms after Light app / Dark app, so wait about 200 ms before a screenshot.
-- **Test hook:** `window.playground` exposes `values()` (New's current values), `setTime(ms)` (jump the clock) and `pause(on)` (freeze it), so you can compare Original against the real code at exact moments.
+- **Test hook:** `window.playground` exposes `values()` and `text()` (New's values, and the copied text), `set(key, value)` (change a value as if by its control), `setTime(ms)` (jump the clock), `setHold(ms)` (the finger-down time of the next play) and `pause(on)` (freeze it).
+- **Matching Original to the real code:** render the real component in a page, freeze its animations with `el.getAnimations().forEach(a => { a.pause(); a.currentTime = ms; })` (for CSS transitions, trigger the state first, such as adding the class that `:active` would apply), and compare its computed `transform`, `opacity` or `box-shadow` with `playground.pause(true); playground.setTime(ms)` at a few moments, such as 25 %, 50 % and 75 % of the duration.
 
 Take a screenshot mid-animation; static frames hide most motion bugs.
 

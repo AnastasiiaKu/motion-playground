@@ -88,6 +88,13 @@ function step(ms, k, z) { if (ms <= 0) return 0; const w = Math.sqrt(k), t = ms 
 const s = u < P.rise ? 1 + (P.peak - 1) * (1 - (1 - u / P.rise) ** 3) : P.peak + (1 - P.peak) * step(u - P.rise, P.stiffness, P.ratio);
 ```
 
+Settle time, for `length()`: the spring is within 0.5 % of rest after about `-ln(0.005) / (ratio × √stiffness)` seconds when ratio < 1. Work it out once per value change, not per frame:
+
+```js
+let st = { k: 0, z: 0, ms: 0 };
+const settle = (k, z) => (st.k === k && st.z === z) ? st.ms : (st = { k, z, ms: 1000 * Math.log(200) / (Math.min(z, 1) * Math.sqrt(k)) }).ms;
+```
+
 Offer a **Curve / Spring** choice (`seg`) when either could ship, and grey out the other mode's settings with `needs`. A spring can't be a plain CSS transition: it needs CSS `linear()` easing sampled from `step`, the Web Animations API with the same samples, or a spring library. Say so when the values come back.
 
 ## 5. Stagger
@@ -171,6 +178,7 @@ In code, spinners map to `stroke-dasharray` and `stroke-dashoffset` keyframes in
 Keep the target's motion values in one place, with names that match the playground's labels.
 
 - **CSS:** `transition: transform 320ms cubic-bezier(.34,1.56,.64,1) 40ms;` or `@keyframes` with `animation-timing-function` per keyframe (the curve between two keyframes). Use percentages of the total for holds.
+  - **Press and release:** a transition uses the timing on the rule for the state being *entered*. So the press timing goes on `:active` (`.btn:active { transform: scale(.94); transition: transform 70ms cubic-bezier(.2,0,0,1); }`) and the release timing on the base rule (`.btn { transition: transform 300ms ease-out; }`). A spring release needs `linear()` sampled from the spring, or JS that runs on `pointerup`.
 - **Web Animations API:** `el.animate(keyframes, { duration, delay, easing: 'cubic-bezier(...)' })`.
 - **Animation libraries:** most React and JS libraries take `ease: [x1, y1, x2, y2]` for curves and `{ type: 'spring', stiffness, damping, mass }` for springs, where `damping = ratio × 2 × √stiffness` at mass 1. Check which units the library uses before copying numbers across.
 - **Android:** `PathInterpolator(x1, y1, x2, y2)` for curves, `SpringAnimation` with `SpringForce` stiffness and damping ratio (use the playground's ratio as is), and `AnimatorSet` with start delays for lag and stagger. `AnimatedVectorDrawable` for widgets and icons.
