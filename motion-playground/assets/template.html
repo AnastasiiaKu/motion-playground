@@ -22,6 +22,7 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 svg.i{width:18px;height:18px;fill:currentColor;flex:none}
+[hidden]{display:none!important}
 .sp{flex:1}
 
 /* layout: settings panel left, square preview right */
@@ -40,15 +41,19 @@ svg.i{width:18px;height:18px;fill:currentColor;flex:none}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 
 /* preview: Original | New, coloured like the product, not like the tool */
-.stage[data-app=light]{--app:#FFFFFF;--appink:#111111;--appmuted:#5E5E5E;--appline:#D8D8D8;--accent:#F8C3D6}
-.stage[data-app=dark]{--app:#152026;--appink:#E3EAEF;--appmuted:#8EA1B1;--appline:#2F4452;--accent:#8EA1B1}
+/* preview chrome; the subject's own colours come from COLORS in the script, as --c-<name> */
+.stage[data-app=light]{--app:#FFFFFF;--appink:#111111;--appmuted:#5E5E5E;--appline:#D8D8D8}
+.stage[data-app=dark]{--app:#152026;--appink:#E3EAEF;--appmuted:#8EA1B1;--appline:#2F4452}
 .square{aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--app);box-shadow:0 0 0 1px var(--outline-var),0 0 24px rgba(0,0,0,.1);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));transition:background .15s}
-.pane{display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;gap:8px;padding:16px;min-height:0}
+.pane{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;justify-items:center;align-items:center;gap:8px;padding:16px;min-height:0}
 .pane+.pane{border-left:1px solid var(--appline)}
 .pane header{justify-self:stretch;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .pane h2{margin:0;font:500 12px/16px var(--font);color:var(--appink)}
 .pane header span,.pane .cap{font:400 11px/16px var(--font);color:var(--appmuted)}
-.view{width:100%;height:100%;max-height:100%;color:var(--appink);overflow:visible}
+.view{width:100%;height:100%;max-height:100%;color:var(--c-ink,var(--appink));overflow:visible}
+.actual{justify-self:stretch;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:12px;border-top:1px solid var(--appline)}
+.actual svg{display:block;overflow:visible;color:var(--c-ink,var(--appink))}
+.off{opacity:.38}
 
 /* buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 20px;border:1px solid transparent;border-radius:20px;background:none;font:500 13px/20px var(--font);white-space:nowrap;transition:background-color .15s,box-shadow .15s}
@@ -165,8 +170,8 @@ input[type=range]:focus-visible{outline:none}
         <button type="button" class="btn outlined" id="auto" aria-pressed="true"><svg class="i" viewBox="0 -960 960 960" aria-hidden="true"><path d="M320-200v-560l440 280-440 280Z"/></svg>Auto-play</button>
       </div>
       <div class="square" id="square">
-        <div class="pane"><header><h2>Original</h2><span>what ships now</span></header><svg class="view" id="view-orig" role="img" aria-label="Original animation"></svg><div class="cap" id="cap-orig"></div></div>
-        <div class="pane"><header><h2>New</h2><span>your values</span></header><svg class="view" id="view-new" role="img" aria-label="New animation"></svg><div class="cap" id="cap-new"></div></div>
+        <div class="pane"><header><h2>Original</h2><span>what ships now</span></header><svg class="view" id="view-orig" role="img" aria-label="Original animation"></svg><div class="actual" hidden><svg id="act-orig" aria-hidden="true"></svg><span class="cap">actual size</span></div><div class="cap" id="cap-orig"></div></div>
+        <div class="pane"><header><h2>New</h2><span>your values</span></header><svg class="view" id="view-new" role="img" aria-label="New animation"></svg><div class="actual" hidden><svg id="act-new" aria-hidden="true"></svg><span class="cap">actual size</span></div><div class="cap" id="cap-new"></div></div>
       </div>
       <div class="bar">
         <div class="seg" role="radiogroup" aria-label="Speed" id="speed">
@@ -192,15 +197,24 @@ input[type=range]:focus-visible{outline:none}
    ===================================================================== */
 
 const SUBJECT = "Like button";          // shown in the copied values
-const KIND = "trigger";                 // "trigger": plays once per Replay / Auto-play. "loop": plays forever.
-const AUTO_EVERY = 1600;                // ms between auto-plays for a trigger animation
+const KIND = "trigger";                 // "trigger": plays once per Replay / Auto-play. "loop": plays forever (Replay restarts it).
+const AUTO_EVERY = 1600;                // trigger only: pause in ms between auto-plays. A loop can delete this.
+const ACTUAL_SIZE = [40, 40];           // [width, height] in px to also show the subject at its real size, or null
+
+// The subject's colours in the product, per theme. Each becomes a CSS variable: accent -> var(--c-accent).
+// "ink" is also used as currentColor. If the product has no dark theme, repeat the light colours and say so.
+const COLORS = {
+  light: { ink: "#111111", accent: "#F8C3D6" },
+  dark:  { ink: "#E3EAEF", accent: "#8EA1B1" },
+};
 
 // What ships today. Original plays this and never changes.
 const ORIGINAL = { dur: 0, ease: [0, 0, 1, 1], peak: 1, ringOn: false, ringDelay: 0, ringSize: 1, fillDelay: 0 };
 // Where New starts. Usually a copy of ORIGINAL with the animation turned on.
 const START = { dur: 320, ease: [0.34, 1.56, 0.64, 1], peak: 1.25, ringOn: true, ringDelay: 40, ringSize: 1.8, fillDelay: 60 };
 
-// Controls, grouped. Types: range, curve, seg, toggle. "needs" greys a control out while a toggle is off.
+// Controls, grouped. Types: range, curve, seg, toggle.
+// "needs" greys a control out when it has no effect: a toggle's key ("ringOn"), or a test on the values (P => P.max > P.min).
 const CONTROLS = [
   { g: "Timing", open: true, items: [
     { k: "dur", type: "range", label: "Duration", min: 0, max: 1000, step: 10, unit: "ms" },
@@ -220,8 +234,8 @@ const CONTROLS = [
 // Build the drawing once per pane. Return the nodes that draw() moves.
 function build(svg) {
   svg.setAttribute("viewBox", "-60 -60 120 120");
-  svg.innerHTML = `<circle class="ring" r="22" fill="none" stroke="var(--accent)" stroke-width="2" opacity="0"/>
-    <g class="pop"><path class="fill" d="M0 18C-24 2-26-14-14-19-7-22-2-17 0-13 2-17 7-22 14-19 26-14 24 2 0 18Z" fill="var(--accent)" opacity="0"/>
+  svg.innerHTML = `<circle class="ring" r="22" fill="none" stroke="var(--c-accent)" stroke-width="2" opacity="0"/>
+    <g class="pop"><path class="fill" d="M0 18C-24 2-26-14-14-19-7-22-2-17 0-13 2-17 7-22 14-19 26-14 24 2 0 18Z" fill="var(--c-accent)" opacity="0"/>
     <path d="M0 18C-24 2-26-14-14-19-7-22-2-17 0-13 2-17 7-22 14-19 26-14 24 2 0 18Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></g>`;
   return { pop: svg.querySelector(".pop"), fill: svg.querySelector(".fill"), ring: svg.querySelector(".ring") };
 }
@@ -236,9 +250,9 @@ function draw(n, P, t) {
   n.ring.setAttribute("opacity", P.ringOn && r > 0 && r < 1 ? (1 - r).toFixed(3) : 0);
   n.ring.setAttribute("transform", `scale(${(1 + (P.ringSize - 1) * bez([0.2, 0, 0, 1])(r)).toFixed(4)})`);
 }
-// Length of one play, so Auto-play and the caption know when it ends.
+// Trigger only: length of one play in ms, so Auto-play knows when it ends. A loop can delete this.
 const length = P => Math.max(P.dur, P.fillDelay, P.ringOn ? P.ringDelay + P.dur : 0);
-// Optional caption under each pane.
+// Optional: caption under each pane (for a loop, e.g. the current phase). Delete to show none.
 const caption = (P, t) => t >= length(P) ? "done" : "playing";
 
 /* =====================================================================
@@ -253,6 +267,7 @@ function bez([x1, y1, x2, y2]) {   // CSS cubic-bezier: time 0..1 in, progress o
     return 3 * (1 - u) ** 2 * u * y1 + 3 * (1 - u) * u * u * y2 + u ** 3; };
 }
 const ITEMS = CONTROLS.flatMap(g => g.items), item = k => ITEMS.find(i => i.k === k);
+const off = it => !!it.needs && !(typeof it.needs === "function" ? it.needs(S) : S[it.needs]);
 const decimals = st => st >= 1 ? 0 : (String(st).split(".")[1] || "").length;
 const fmtV = (it, v) => it.type === "curve" ? `cubic-bezier(${v.map(x => +x.toFixed(3)).join(", ")})`
   : it.type === "toggle" ? (v ? "on" : "off") : it.type === "seg" ? String(v)
@@ -279,7 +294,7 @@ const CHEV = '<svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-345
 const panel = $("controls");
 function keepFocus(fn) { const fk = document.activeElement?.dataset?.fk; fn(); if (fk) document.querySelector(`[data-fk="${fk}"]`)?.focus(); }
 function row(it) {
-  const id = "c-" + it.k, v = S[it.k], dis = it.needs && !S[it.needs] ? " disabled" : "";
+  const id = "c-" + it.k, v = S[it.k], dis = off(it) ? " disabled" : "";
   if (it.type === "range") return `<div class="sl" data-key="${it.k}"><label for="${id}">${esc(it.label)}</label><output for="${id}">${fmtV(it, v)}</output><input type="range" id="${id}" data-fk="${id}" data-range="${it.k}" min="${it.min}" max="${it.max}" step="${it.step}" value="${v}"${dis}></div>`;
   if (it.type === "toggle") return `<div class="sw" data-key="${it.k}"><span class="lbl" id="l-${it.k}">${esc(it.label)}</span><button type="button" class="switch" role="switch" data-fk="${id}" data-toggle="${it.k}" aria-labelledby="l-${it.k}" aria-checked="${!!v}"></button></div>`;
   if (it.type === "seg") return `<div data-key="${it.k}" style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"><span class="lbl" id="l-${it.k}">${esc(it.label)}</span><div class="seg" role="radiogroup" aria-labelledby="l-${it.k}">${it.options.map(([ov, ot]) => `<button type="button" role="radio" data-fk="${id}-${ov}" data-seg="${it.k}" data-v="${ov}" aria-checked="${String(v) === String(ov)}">${esc(ot)}</button>`).join("")}</div></div>`;
@@ -292,7 +307,9 @@ function render() { keepFocus(() => {
   panel.querySelectorAll("[data-curve]").forEach(drawCurve);
 }); marks(); }
 function marks() {
-  panel.querySelectorAll("[data-key]").forEach(r => r.classList.toggle("changed", !same(S[r.dataset.key], START[r.dataset.key])));
+  panel.querySelectorAll("[data-key]").forEach(r => { const it = item(r.dataset.key), o = off(it);
+    r.classList.toggle("changed", !same(S[it.k], START[it.k])); r.classList.toggle("off", o);
+    r.querySelectorAll("input,button").forEach(c => c.disabled = o); });
   $("values").textContent = valuesText();
   $("undo").disabled = hi <= 0; $("redo").disabled = hi >= hist.length - 1;
 }
@@ -351,12 +368,19 @@ document.addEventListener("keydown", e => {
 
 // preview
 const nodes = { orig: build($("view-orig")), new: build($("view-new")) };
+if (ACTUAL_SIZE) for (const k of ["orig", "new"]) { const a = $("act-" + k); a.setAttribute("width", ACTUAL_SIZE[0]); a.setAttribute("height", ACTUAL_SIZE[1]);
+  a.parentNode.hidden = false; nodes[k + "A"] = build(a); }
+const lengthOf = typeof length === "function" ? length : () => 0, captionOf = typeof caption === "function" ? caption : () => "";
+const every = typeof AUTO_EVERY === "number" ? AUTO_EVERY : 1600;
+function paint(mode) { const st = $("stage"); for (const [n, v] of Object.entries(COLORS[mode] || COLORS.light)) st.style.setProperty("--c-" + n, v); }
+paint("light");
 function frame(now) {
-  const dt = Math.min(64, now - last); last = now; clock += dt * speed;
+  const dt = Math.min(64, now - last); last = now; if (!paused) clock += dt * speed;
   let t = clock;
-  if (KIND === "trigger" && auto) { const cyc = Math.max(length(S), length(ORIGINAL)) + AUTO_EVERY; t = clock % cyc; }
+  if (KIND === "trigger" && auto) { const cyc = Math.max(lengthOf(S), lengthOf(ORIGINAL)) + every; t = clock % cyc; }
   draw(nodes.orig, ORIGINAL, t); draw(nodes.new, S, t);
-  $("cap-orig").textContent = caption(ORIGINAL, t); $("cap-new").textContent = caption(S, t);
+  if (nodes.origA) { draw(nodes.origA, ORIGINAL, t); draw(nodes.newA, S, t); }
+  $("cap-orig").textContent = captionOf(ORIGINAL, t); $("cap-new").textContent = captionOf(S, t);
   requestAnimationFrame(frame);
 }
 $("replay").addEventListener("click", () => { clock = 0; });
@@ -364,7 +388,7 @@ $("auto").addEventListener("click", e => { auto = !auto; e.currentTarget.setAttr
 if (KIND === "loop") $("auto").hidden = true;
 const radio = (sel, fn) => document.querySelectorAll(sel).forEach(b => b.addEventListener("click", () => { document.querySelectorAll(sel).forEach(x => x.setAttribute("aria-checked", String(x === b))); fn(b); }));
 radio("[data-speed]", b => { speed = +b.dataset.speed; });
-radio("[data-app]", b => { $("stage").dataset.app = b.dataset.app; });
+radio("[data-app]", b => { $("stage").dataset.app = b.dataset.app; paint(b.dataset.app); });
 
 // reset, copy, snackbar
 $("reset").addEventListener("click", () => { S = structuredClone(START); render(); commit(); });
@@ -387,6 +411,10 @@ rz.addEventListener("pointerdown", e => { const x0 = e.clientX, w0 = +rz.getAttr
   rz.addEventListener("pointermove", mv); rz.addEventListener("pointerup", up); });
 rz.addEventListener("keydown", e => { const w = +rz.getAttribute("aria-valuenow"), st = e.shiftKey ? 80 : 16;
   if (e.key === "ArrowLeft") { e.preventDefault(); setW(w - st); } else if (e.key === "ArrowRight") { e.preventDefault(); setW(w + st); } });
+
+// hook for automated checks: read values, freeze and set the clock
+let paused = false;
+window.playground = { values: () => structuredClone(S), setTime: ms => { clock = ms; }, pause: on => { paused = !!on; } };
 
 render(); commit();
 requestAnimationFrame(t => { last = t; frame(t); });

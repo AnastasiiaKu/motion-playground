@@ -10,7 +10,8 @@ Pick the models that fit the subject and combine them. Each section lists the co
 5. Stagger
 6. State changes (select, toggle, appear and disappear)
 7. Gestures on parts (tilt, blink, hop, turn)
-8. Mapping values to code
+8. Spinners and progress
+9. Mapping values to code
 
 ---
 
@@ -118,7 +119,47 @@ These give an icon its character: a cat tilts its head and blinks, a gear turns,
 
 Keep each gesture in its own group named after the item ("Love: heart"). Use `needs` so a gesture's settings grey out while it's off.
 
-## 8. Mapping values to code
+## 8. Spinners and progress
+
+Indeterminate spinners feel mechanical when a fixed arc turns at a constant speed. The usual cure is an arc that grows and shrinks while it turns: the front edge runs ahead, then the back edge catches up.
+
+| Control | Range |
+|---|---|
+| Time per turn | 400–4000 ms |
+| Speed within a turn | curve (linear for a steady base turn) |
+| Shortest arc / longest arc | 5–180° / 5–330° |
+| Grow and shrink time | 400–4000 ms |
+| Grow and shrink curve | cubic-bezier (`0.4, 0, 0.2, 1` is a good start) |
+| Stroke width | 2–8 px, at the real size |
+| Ends | seg: flat / round |
+| Track ring | toggle |
+
+Grey out the grow-and-shrink controls while the shortest and longest arc are equal: `needs: P => P.longest !== P.shortest`. In the drawing, use `Math.min` and `Math.max` of the two, so dragging one past the other still works.
+
+Draw it as an SVG circle with a stroke, so the arc can change length. Each grow-and-shrink cycle has two halves:
+
+```js
+const C = 2 * Math.PI * r;                                   // circumference
+const mod = (a, n) => ((a % n) + n) % n;                     // stays positive for negative t
+const lo = Math.min(P.shortest, P.longest), hi = Math.max(P.shortest, P.longest), span = hi - lo;
+const base = 360 * bez(P.spinEase)(mod(t, P.turn) / P.turn); // steady rotation, degrees
+const k = Math.floor(t / P.cycle), u = mod(t, P.cycle) / P.cycle, e = bez(P.arcEase);
+const grow = u < 0.5, p = e(grow ? u * 2 : u * 2 - 1);
+const len = grow ? lo + span * p : hi - span * p;            // arc length, degrees
+const lead = k * span + (grow ? 0 : span * p);               // back edge moves on as the front waits
+// stroke-dasharray: arc length, rest of the ring; rotate to put the back edge where it belongs
+arc.setAttribute("stroke-dasharray", `${(len / 360 * C).toFixed(2)} ${C}`);
+// -90 starts the back edge at 12 o'clock; - lo / 2 centres the shortest arc on the top, like border-top
+arc.setAttribute("transform", `rotate(${(base + lead - 90 - lo / 2).toFixed(2)})`);
+```
+
+Each cycle moves the back edge on by `span`, which keeps the motion continuous from one cycle to the next. Original for a plain CSS spinner is usually `shortest = longest = its arc` with a linear turn. Reproduce the CSS exactly, flat ends included: a `border-top` arc on a round box ends in straight cuts. Check `box-sizing` too: without a border-box rule, a 40 px spinner with a 4 px border is really 48 px across. If the CSS alone doesn't settle it, pick one and ask the person.
+
+**Determinate progress** (a bar or ring that fills to a value) is a state change instead (section 6). Its controls are the time to reach a new value, the curve, and whether the bar overshoots or a pulse plays at 100 %.
+
+In code, spinners map to `stroke-dasharray` and `stroke-dashoffset` keyframes in CSS, `@keyframes` for the base rotation, `CircularProgressIndicator`-style custom drawing on Android, and a `CAShapeLayer` `strokeStart`/`strokeEnd` animation on iOS. A bordered `div` can't grow its arc, so say when the spinner has to become an SVG.
+
+## 9. Mapping values to code
 
 Keep the target's motion values in one place, with names that match the playground's labels.
 

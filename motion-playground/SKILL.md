@@ -4,7 +4,7 @@ description: "Builds an interactive motion-tuning playground, a single HTML page
 license: CC BY 4.0 (see LICENSE.txt)
 metadata:
   author: "Anastasiia Kucherenko"
-  version: "0.1"
+  version: "0.2"
 ---
 
 # Motion playground
@@ -33,7 +33,7 @@ If the person is vague ("make it feel alive"), propose two or three concrete par
 
 ## 2. Model the motion
 
-Turn the motion into a small set of parameters. Aim for the fewest controls that still let the person reach what they want: about 6–20, in 2–6 groups, ordered by impact (timing and curve first, flourishes last). `references/motion-models.md` lists common models and the controls each one needs: timing and curves, layers and lag, springs, follow-through, stagger, state changes. Read it when choosing controls.
+Turn the motion into a small set of parameters. Aim for the fewest controls that still let the person reach what they want: about 6–20, in 2–6 groups, ordered by impact (timing and curve first, flourishes last). `references/motion-models.md` lists common models and the controls each one needs: timing and curves, loops, layers and lag, springs, stagger, state changes, gestures, and spinners and progress. Read it when choosing controls.
 
 Good parameters:
 
@@ -48,11 +48,17 @@ Set two objects: `ORIGINAL` (exactly what ships now) and `START` (where New begi
 
 Copy `assets/template.html` and edit only **section 1** at the top of its script, unless something genuinely needs more:
 
-- `SUBJECT`, `KIND` (`"trigger"` or `"loop"`), `AUTO_EVERY`.
-- `ORIGINAL`, `START`, `CONTROLS` (types: `range`, `curve`, `seg`, `toggle`; `needs` greys out a control while a toggle is off).
+- `SUBJECT` and `KIND`:
+  - `"trigger"` plays once per Replay, and Auto-play repeats it every `AUTO_EVERY` ms.
+  - `"loop"` runs forever. Replay restarts both panes together, and Auto-play hides itself. A loop can delete `AUTO_EVERY` and `length`.
+- `ACTUAL_SIZE`: `[width, height]` in px adds a row under each pane showing the subject at its real size, drawn by the same `build` and `draw`. Use it for anything small (icons, spinners, controls), because motion that reads well enlarged can be too busy or too subtle at real size. Set it to `null` for large subjects.
+- `COLORS`: the subject's colours in the product, for light and dark. Each name becomes a CSS variable (`accent` becomes `var(--c-accent)`), and `ink` is also `currentColor`. Add as many as the subject needs (track, badge, shadow). Take them from the product's code. If the product has no dark theme, or you can't find it, repeat the light colours and say so when you share the page.
+- `ORIGINAL`, `START` and `CONTROLS`:
+  - Control types are `range`, `curve`, `seg` and `toggle`.
+  - `needs` greys a control out while it has no effect. It's either a toggle's key (`"ringOn"`) or a test on the values (`P => P.longest > P.shortest`). Grey out rather than hide, so the panel doesn't jump.
 - `build(svg)`: draws the subject once per pane and returns the parts that move. Split artwork into the layers that move separately (body, face, ears; pill, icon, badge), each in its own `<g>`, with `transform-box: fill-box` where it rotates or scales around its own centre.
 - `draw(nodes, P, t)`: sets transforms and opacities for time `t` in ms. Use `bez(P.curve)(progress)` for curves. Original and New both run through the same `draw`, so a difference on screen is always a difference in values.
-- `length(P)` and `caption(P, t)`.
+- `length(P)` (triggers only) and `caption(P, t)` (optional, for example the current phase of a loop).
 
 Section 2, the engine, gives you Undo and Redo, Reset, Copy values, the curve editor (drag, with Shift to keep handles straight), the speed control (1×, ½×, ¼×, ⅒×), the light and dark preview, a resizable panel and the phone layout.
 
@@ -71,9 +77,14 @@ Open the page in a real browser (Playwright if available) before handing it over
 - light and dark previews look right;
 - no horizontal scrolling at 390 px.
 
+Tips for automated checks:
+- **Collapsed groups:** some start collapsed, so open a group before clicking its controls.
+- **Theme switch:** the preview background fades for 150 ms after Light app / Dark app, so wait about 200 ms before a screenshot.
+- **Test hook:** `window.playground` exposes `values()` (New's current values), `setTime(ms)` (jump the clock) and `pause(on)` (freeze it), so you can compare Original against the real code at exact moments.
+
 Take a screenshot mid-animation; static frames hide most motion bugs.
 
-Then share it the way the environment allows: publish it as an artifact or page if that's available, otherwise give the file. In the message, say what Original is, what each group controls, and how to send values back.
+When you share it, mention anything the code didn't settle and the person should confirm, such as a size that depends on page-wide CSS, or colours that are hard-coded for light mode only. Then share it the way the environment allows: publish it as an artifact or page if that's available, otherwise give the file. In the message, say what Original is, what each group controls, and how to send values back.
 
 ## 5. Apply copied values
 
