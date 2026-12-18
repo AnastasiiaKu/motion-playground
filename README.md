@@ -15,7 +15,7 @@ The heart in the picture is the demo built into the template. With the skill, Cl
 
 ## Install
 
-Download [`motion-playground.skill`](https://github.com/AnastasiiaKu/motion-playground/releases/latest) from the latest release, or this repository's `motion-playground` folder. Then:
+Download [`motion-playground.skill`](https://github.com/AnastasiiaKu/motion-playground/raw/main/motion-playground.skill) (the skill packaged as one file), or copy this repository's `motion-playground` folder. Then:
 
 - **Claude apps (claude.ai, desktop):** add the `.skill` file where you manage your skills, under Settings. Skills must be available on your plan, and in a Team or Enterprise organisation, allowed by your admin.
 - **Claude Code:** copy the `motion-playground` folder into `~/.claude/skills/` to use it in every project, or into a project's `.claude/skills/` to share it with that project's team.
