@@ -202,16 +202,16 @@ const AUTO_EVERY = 1600;                // trigger only: pause in ms between aut
 const ACTUAL_SIZE = [40, 40];           // [width, height] in px to also show the subject at its real size, or null
 
 // The subject's colours in the product, per theme. Each becomes a CSS variable: accent -> var(--c-accent).
-// "ink" is also used as currentColor. If the product has no dark theme, repeat the light colours and say so.
+// "bg" is the surface the subject sits on in the product, "ink" is also used as currentColor. If the product has no dark theme, repeat the light colours and say so.
 const COLORS = {
-  light: { ink: "#111111", accent: "#F8C3D6" },
-  dark:  { ink: "#E3EAEF", accent: "#8EA1B1" },
+  light: { bg: "#FFFFFF", ink: "#111111", accent: "#F8C3D6" },
+  dark:  { bg: "#152026", ink: "#E3EAEF", accent: "#8EA1B1" },
 };
 
 // What ships today. Original plays this and never changes.
-const ORIGINAL = { dur: 0, ease: [0, 0, 1, 1], peak: 1, ringOn: false, ringDelay: 0, ringSize: 1, fillDelay: 0 };
+const ORIGINAL = { dur: 0, ease: [0, 0, 1, 1], peak: 1, ringOn: false, ringDelay: 0, ringSize: 1, fillDelay: 0, fillMode: "instant" };
 // Where New starts. Usually a copy of ORIGINAL with the animation turned on.
-const START = { dur: 320, ease: [0.34, 1.56, 0.64, 1], peak: 1.25, ringOn: true, ringDelay: 40, ringSize: 1.8, fillDelay: 60 };
+const START = { dur: 320, ease: [0.34, 1.56, 0.64, 1], peak: 1.25, ringOn: true, ringDelay: 40, ringSize: 1.8, fillDelay: 60, fillMode: "fade" };
 
 // Controls, grouped. Types: range, curve, seg, toggle.
 // "needs" greys a control out when it has no effect: a toggle's key ("ringOn"), or a test on the values (P => P.max > P.min).
@@ -223,6 +223,8 @@ const CONTROLS = [
   { g: "Pop", open: true, items: [
     { k: "peak", type: "range", label: "Peak size", min: 1, max: 1.6, step: 0.01, unit: "×" },
     { k: "fillDelay", type: "range", label: "Fill delay", min: 0, max: 300, step: 10, unit: "ms" },
+    // seg: options are [value, label]. Values that are numbers in START are stored as numbers.
+    { k: "fillMode", type: "seg", label: "Fill appears", options: [["instant", "Instantly"], ["fade", "Fades in"]] },
   ]},
   { g: "Ring", items: [
     { k: "ringOn", type: "toggle", label: "Ring bursts out" },
@@ -245,13 +247,14 @@ function draw(n, P, t) {
   const u = P.dur ? clamp(t / P.dur) : 1, e = bez(P.ease)(u);
   const s = t < 0 ? 1 : 1 + (P.peak - 1) * Math.sin(Math.PI * Math.min(1, e));   // up to the peak and back
   n.pop.setAttribute("transform", `scale(${s.toFixed(4)})`);
-  n.fill.setAttribute("opacity", t >= P.fillDelay ? 1 : 0);
+  n.fill.setAttribute("opacity", P.fillMode === "fade" ? clamp((t - P.fillDelay) / 120).toFixed(3) : t >= P.fillDelay ? 1 : 0);
   const r = P.dur ? clamp((t - P.ringDelay) / P.dur) : 0;
   n.ring.setAttribute("opacity", P.ringOn && r > 0 && r < 1 ? (1 - r).toFixed(3) : 0);
   n.ring.setAttribute("transform", `scale(${(1 + (P.ringSize - 1) * bez([0.2, 0, 0, 1])(r)).toFixed(4)})`);
 }
 // Trigger only: length of one play in ms, so Auto-play knows when it ends. A loop can delete this.
-const length = P => Math.max(P.dur, P.fillDelay, P.ringOn ? P.ringDelay + P.dur : 0);
+const length = P => Math.max(P.dur, P.fillDelay + (P.fillMode === "fade" ? 120 : 0), P.ringOn ? P.ringDelay + P.dur : 0);
+// Optional: onTap() runs when someone taps a preview (after it restarts the clock), e.g. to switch a toggle's state. Delete if not needed.
 // Optional: caption under each pane (for a loop, e.g. the current phase). Delete to show none.
 const caption = (P, t) => t >= length(P) ? "done" : "playing";
 
@@ -286,7 +289,9 @@ const redo = () => { if (hi < hist.length - 1) { S = structuredClone(hist[++hi])
 
 // values text: one line per control, grouped. This is what the person pastes back.
 function valuesText() {
-  return [`subject ${SUBJECT}`, ...CONTROLS.map(g => `${g.g.toLowerCase()}: ` + g.items.map(it => `${it.label.toLowerCase()} ${fmtV(it, S[it.k])}`).join(", "))].join("\n");
+  // controls greyed out right now have no effect, so they're left out
+  return [`subject ${SUBJECT}`, ...CONTROLS.map(g => [g, g.items.filter(it => !off(it))]).filter(([, its]) => its.length)
+    .map(([g, its]) => `${g.g.toLowerCase()}: ` + its.map(it => `${it.label.toLowerCase()} ${fmtV(it, S[it.k])}`).join(", "))].join("\n");
 }
 
 // panel
@@ -372,7 +377,9 @@ if (ACTUAL_SIZE) for (const k of ["orig", "new"]) { const a = $("act-" + k); a.s
   a.parentNode.hidden = false; nodes[k + "A"] = build(a); }
 const lengthOf = typeof length === "function" ? length : () => 0, captionOf = typeof caption === "function" ? caption : () => "";
 const every = typeof AUTO_EVERY === "number" ? AUTO_EVERY : 1600;
-function paint(mode) { const st = $("stage"); for (const [n, v] of Object.entries(COLORS[mode] || COLORS.light)) st.style.setProperty("--c-" + n, v); }
+function paint(mode) { const st = $("stage"), c = COLORS[mode] || COLORS.light;
+  for (const [n, v] of Object.entries(c)) st.style.setProperty("--c-" + n, v);
+  if (c.bg) st.style.setProperty("--app", c.bg); else st.style.removeProperty("--app"); }
 paint("light");
 function frame(now) {
   const dt = Math.min(64, now - last); last = now; if (!paused) clock += dt * speed;
@@ -384,6 +391,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 $("replay").addEventListener("click", () => { clock = 0; });
+// tapping either preview replays too, so people can "press" the subject themselves
+document.querySelectorAll(".view, .actual svg").forEach(v => { v.style.cursor = "pointer"; v.addEventListener("click", () => { clock = 0; if (typeof onTap === "function") onTap(); }); });
 $("auto").addEventListener("click", e => { auto = !auto; e.currentTarget.setAttribute("aria-pressed", String(auto)); clock = 0; });
 if (KIND === "loop") $("auto").hidden = true;
 const radio = (sel, fn) => document.querySelectorAll(sel).forEach(b => b.addEventListener("click", () => { document.querySelectorAll(sel).forEach(x => x.setAttribute("aria-checked", String(x === b))); fn(b); }));

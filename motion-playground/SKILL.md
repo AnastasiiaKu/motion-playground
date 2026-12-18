@@ -4,7 +4,7 @@ description: "Builds an interactive motion-tuning playground, a single HTML page
 license: CC BY 4.0 (see LICENSE.txt)
 metadata:
   author: "Anastasiia Kucherenko"
-  version: "0.2"
+  version: "0.3"
 ---
 
 # Motion playground
@@ -51,14 +51,14 @@ Copy `assets/template.html` and edit only **section 1** at the top of its script
 - `SUBJECT` and `KIND`:
   - `"trigger"` plays once per Replay, and Auto-play repeats it every `AUTO_EVERY` ms.
   - `"loop"` runs forever. Replay restarts both panes together, and Auto-play hides itself. A loop can delete `AUTO_EVERY` and `length`.
-- `ACTUAL_SIZE`: `[width, height]` in px adds a row under each pane showing the subject at its real size, drawn by the same `build` and `draw`. Use it for anything small (icons, spinners, controls), because motion that reads well enlarged can be too busy or too subtle at real size. Set it to `null` for large subjects.
-- `COLORS`: the subject's colours in the product, for light and dark. Each name becomes a CSS variable (`accent` becomes `var(--c-accent)`), and `ink` is also `currentColor`. Add as many as the subject needs (track, badge, shadow). Take them from the product's code. If the product has no dark theme, or you can't find it, repeat the light colours and say so when you share the page.
+- `ACTUAL_SIZE`: `[width, height]` in px adds a row under each pane showing the subject at its real size, drawn by the same `build` and `draw`. Use it for anything small (icons, spinners, controls), because motion that reads well enlarged can be too busy or too subtle at real size. Draw the subject in real pixels (its `viewBox` the same size as `ACTUAL_SIZE`), so the row is exactly 1:1. Set it to `null` for large subjects.
+- `COLORS`: the subject's colours in the product, for light and dark. Each name becomes a CSS variable (`accent` becomes `var(--c-accent)`), `ink` is also `currentColor`, and `bg` sets the preview's background to the surface the subject sits on. Add as many as the subject needs (track, badge, shadow). Take them from the product's code. If the product has no dark theme, or you can't find it, repeat the light colours and say so when you share the page.
 - `ORIGINAL`, `START` and `CONTROLS`:
-  - Control types are `range`, `curve`, `seg` and `toggle`.
-  - `needs` greys a control out while it has no effect. It's either a toggle's key (`"ringOn"`) or a test on the values (`P => P.longest > P.shortest`). Grey out rather than hide, so the panel doesn't jump.
+  - Control types are `range`, `curve`, `seg` (a choice; the demo's "Fill appears" shows the shape) and `toggle`.
+  - `needs` greys a control out while it has no effect. It's either a toggle's key (`"ringOn"`) or a test on the values (`P => P.longest > P.shortest`). Grey out rather than hide, so the panel doesn't jump. Greyed-out controls are left out of the copied values, because they don't apply.
 - `build(svg)`: draws the subject once per pane and returns the parts that move. Split artwork into the layers that move separately (body, face, ears; pill, icon, badge), each in its own `<g>`, with `transform-box: fill-box` where it rotates or scales around its own centre.
 - `draw(nodes, P, t)`: sets transforms and opacities for time `t` in ms. Use `bez(P.curve)(progress)` for curves. Original and New both run through the same `draw`, so a difference on screen is always a difference in values.
-- `length(P)` (triggers only) and `caption(P, t)` (optional, for example the current phase of a loop).
+- `length(P)` (triggers only), and the optional `caption(P, t)` (for example the current phase of a loop) and `onTap()`. Tapping a preview always replays it.
 
 Section 2, the engine, gives you Undo and Redo, Reset, Copy values, the curve editor (drag, with Shift to keep handles straight), the speed control (1×, ½×, ¼×, ⅒×), the light and dark preview, a resizable panel and the phone layout.
 
@@ -70,7 +70,7 @@ When the subject needs a different layout (a tab bar is wide, a screen transitio
 
 Open the page in a real browser (Playwright if available) before handing it over:
 
-- no console errors;
+- no script errors (a failed Google Fonts request when offline isn't one: the page falls back to a system monospace font);
 - Original matches what ships today;
 - each control visibly changes New;
 - Undo, Reset and Copy work;

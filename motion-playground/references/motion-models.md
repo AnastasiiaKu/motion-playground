@@ -71,18 +71,24 @@ For a press, a selection pop or a bouncy arrival.
 |---|---|
 | Peak size | 1–1.4× |
 | Time to peak | 40–250 ms |
-| Stiffness | 100–900 |
-| Damping | 5–50 |
+| Stiffness | 100–1000 |
+| Damping ratio | 0.3–1 (1 = no bounce) |
 | Press squish | 0.85–1× |
+
+Expose the **damping ratio**, not raw damping: it means the same at every stiffness, and it's what Android's `SpringForce` and most JS libraries take (raw damping = ratio × 2 × √stiffness for mass 1). Raw damping makes much of the slider do nothing at low stiffness.
 
 Damped spring step (mass 1), `ms` since release:
 
 ```js
-function step(ms, k, c) { if (ms <= 0) return 0; const w = Math.sqrt(k), z = Math.min(0.995, c / (2 * w)), wd = w * Math.sqrt(1 - z * z), t = ms / 1000;
+function step(ms, k, z) { if (ms <= 0) return 0; const w = Math.sqrt(k), t = ms / 1000;
+  if (z >= 0.999) return 1 - Math.exp(-w * t) * (1 + w * t);           // critically damped
+  const wd = w * Math.sqrt(1 - z * z);
   return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)); }
 // pop: rise to the peak, then settle on the spring
-const s = u < P.rise ? 1 + (P.peak - 1) * (1 - (1 - u / P.rise) ** 3) : P.peak + (1 - P.peak) * step(u - P.rise, P.stiffness, P.damping);
+const s = u < P.rise ? 1 + (P.peak - 1) * (1 - (1 - u / P.rise) ** 3) : P.peak + (1 - P.peak) * step(u - P.rise, P.stiffness, P.ratio);
 ```
+
+Offer a **Curve / Spring** choice (`seg`) when either could ship, and grey out the other mode's settings with `needs`. A spring can't be a plain CSS transition: it needs CSS `linear()` easing sampled from `step`, the Web Animations API with the same samples, or a spring library. Say so when the values come back.
 
 ## 5. Stagger
 
@@ -102,7 +108,8 @@ For tabs, toggles, likes, checkboxes and anything that has an off state and an o
 - **Entering:** background (pill, chip) grows from width × to 1, the fill appears (fade, cross-fade, rise as a clip, or instant), the icon pops.
 - **Leaving:** the previous item fades out faster than the new one comes in. Expose "Fade-out time".
 - **Original** for state changes is often "instant swap". Model that faithfully, with no transition at all, because that's the contrast the person wants to see.
-- **Show both sizes:** an enlarged view to judge detail, and actual size to judge feel. Let people tap items in the preview to trigger the change, and offer Auto-play that steps through items.
+- **Show both sizes:** an enlarged view to judge detail, and actual size to judge feel (`ACTUAL_SIZE`). Tapping a preview replays the change; use `onTap()` if a tap should also flip the state. For a change with two directions (on and off), let one play show both, then pause.
+- **Press feedback** (what happens while the finger is down) is often what makes a control feel tactile: squish, stretch toward the destination, a lift shadow. Keep the press time a fixed demo value unless the code has one.
 
 ## 7. Gestures on parts
 
@@ -165,8 +172,8 @@ Keep the target's motion values in one place, with names that match the playgrou
 
 - **CSS:** `transition: transform 320ms cubic-bezier(.34,1.56,.64,1) 40ms;` or `@keyframes` with `animation-timing-function` per keyframe (the curve between two keyframes). Use percentages of the total for holds.
 - **Web Animations API:** `el.animate(keyframes, { duration, delay, easing: 'cubic-bezier(...)' })`.
-- **Animation libraries:** most React and JS libraries take `ease: [x1, y1, x2, y2]` for curves and `{ type: 'spring', stiffness, damping, mass }` for springs. Check which units the library uses before copying numbers across.
-- **Android:** `PathInterpolator(x1, y1, x2, y2)` for curves, `SpringAnimation` with `SpringForce` stiffness and damping ratio (`ratio = damping / (2 * sqrt(stiffness))`), and `AnimatorSet` with start delays for lag and stagger. `AnimatedVectorDrawable` for widgets and icons.
+- **Animation libraries:** most React and JS libraries take `ease: [x1, y1, x2, y2]` for curves and `{ type: 'spring', stiffness, damping, mass }` for springs, where `damping = ratio × 2 × √stiffness` at mass 1. Check which units the library uses before copying numbers across.
+- **Android:** `PathInterpolator(x1, y1, x2, y2)` for curves, `SpringAnimation` with `SpringForce` stiffness and damping ratio (use the playground's ratio as is), and `AnimatorSet` with start delays for lag and stagger. `AnimatedVectorDrawable` for widgets and icons.
 - **iOS:** `CAMediaTimingFunction(controlPoints:)`, `UIView.animate(withDuration:delay:usingSpringWithDamping:...)` or `CASpringAnimation` (stiffness, damping).
 - **Lottie / After Effects:** curves become keyframe influence and speed. Say so when values can't match exactly.
 
