@@ -9,9 +9,9 @@ Describe an animation (a breathing loop, a button pop, a tab bar selection, a lo
 - **Undo, Redo and Reset**, with speeds down to ⅒× and a light or dark app preview.
 - **Copy values:** paste the text back to your agent and it applies the exact values to your real code: CSS, React, Android or iOS.
 
-![A playground for a settings toggle at quarter speed: settings on the left; on the right, Original slides plainly while New stretches under the finger and springs across](docs/preview.gif)
+![Three playgrounds built by the skill, slowed down: a settings toggle that stretches and springs, a loading spinner whose arc grows and shrinks, and a button that squishes, ripples and bounces back. Each shows Original beside New, with its own settings on the left](docs/preview.gif)
 
-This one was built by the skill for a settings toggle, shown at ¼× speed. Ask for your own animation and your agent builds a playground for it.
+Three playgrounds the skill built: a settings toggle, a loading spinner and a button press, slowed down. Each gets its own controls. Ask for your own animation and your agent builds a playground for it.
 
 ## Install
 
