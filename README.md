@@ -1,19 +1,17 @@
 # Motion playground
 
-[![skills.sh](https://skills.sh/b/AnastasiiaKu/motion-playground)](https://skills.sh/AnastasiiaKu/motion-playground)
+An [Agent Skill](https://agentskills.io) that builds interactive animation-tuning playgrounds. It works with Claude and with other AI coding agents that support skills, such as Cursor, Codex and OpenCode.
 
-A skill for Claude that builds interactive animation-tuning playgrounds.
-
-Describe an animation (a breathing loop, a button pop, a tab bar selection, a loader, a character that moves) and Claude builds a single-page playground for it:
+Describe an animation (a breathing loop, a button pop, a tab bar selection, a loader, a character that moves) and your agent builds a single-page playground for it:
 
 - **Original and New side by side:** Original is what ships today; New is the version you're tuning.
 - **Live controls:** sliders, switches and draggable easing curves (hold Shift to keep a handle straight).
 - **Undo, Redo and Reset**, with speeds down to ⅒× and a light or dark app preview.
-- **Copy values:** paste the text back to Claude and it applies the exact values to your real code: CSS, React, Android or iOS.
+- **Copy values:** paste the text back to your agent and it applies the exact values to your real code: CSS, React, Android or iOS.
 
 ![The playground: settings on the left, Original and New side by side on the right](docs/preview.png)
 
-The heart in the picture is the demo built into the template. With the skill, Claude replaces it with your own artwork and motion.
+The heart in the picture is the demo built into the template. With the skill, your agent replaces it with your own artwork and motion.
 
 ## Install
 
@@ -40,14 +38,14 @@ Just ask. For example:
 - "Our loading spinner feels mechanical. Make me something to tune it."
 - "Here's my mascot as an SVG. I'd like it to breathe gently while it's idle."
 
-When you're happy with New, press **Copy values**, paste the text back to Claude, and ask it to apply the values.
+When you're happy with New, press **Copy values**, paste the text back to your agent, and ask it to apply the values.
 
 ## What's inside
 
 | File | What it does |
 |---|---|
-| `motion-playground/SKILL.md` | The steps Claude follows: understand, model, build, check, apply |
-| `motion-playground/assets/template.html` | The working playground Claude starts from |
+| `motion-playground/SKILL.md` | The steps the agent follows: understand, model, build, check, apply |
+| `motion-playground/assets/template.html` | The working playground the agent starts from |
 | `motion-playground/references/motion-models.md` | Which controls suit which kind of motion, and how values map to code |
 | `motion-playground/references/design.md` | The visual rules the playground follows |
 
