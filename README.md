@@ -1,6 +1,6 @@
 # Motion playground
 
-An [Agent Skill](https://agentskills.io) that builds interactive animation-tuning playgrounds. It works with Claude and with other AI coding agents that support skills, such as Cursor, Codex and OpenCode.
+An Agent Skill that builds interactive animation-tuning playgrounds. It works with Claude and with other AI coding agents that support skills, such as Cursor, Codex and OpenCode.
 
 Describe an animation (a breathing loop, a button pop, a tab bar selection, a loader, a character that moves) and your agent builds a single-page playground for it:
 
