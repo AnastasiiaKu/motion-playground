@@ -1,5 +1,7 @@
 # Motion playground
 
+[![skills.sh](https://skills.sh/b/AnastasiiaKu/motion-playground)](https://skills.sh/AnastasiiaKu/motion-playground)
+
 A skill for Claude that builds interactive animation-tuning playgrounds.
 
 Describe an animation (a breathing loop, a button pop, a tab bar selection, a loader, a character that moves) and Claude builds a single-page playground for it:
@@ -14,6 +16,14 @@ Describe an animation (a breathing loop, a button pop, a tab bar selection, a lo
 The heart in the picture is the demo built into the template. With the skill, Claude replaces it with your own artwork and motion.
 
 ## Install
+
+With the [skills](https://skills.sh) installer (Claude Code, Cursor, Codex and other coding agents), run this in your project; add `-g` to install it for all your projects:
+
+```bash
+npx skills add AnastasiiaKu/motion-playground
+```
+
+Or install it by hand:
 
 Download [`motion-playground.skill`](https://github.com/AnastasiiaKu/motion-playground/raw/main/motion-playground.skill) (the skill packaged as one file), or copy this repository's `motion-playground` folder. Then:
 
